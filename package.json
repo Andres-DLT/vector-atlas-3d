@@ -1,0 +1,22 @@
+{
+  "name": "vector-atlas-3d",
+  "version": "1.0.0",
+  "description": "Índice vectorial HNSW construido desde cero en JavaScript puro + explorador interactivo multicapa 3D en Three.js mostrando saltos entre capas en vivo y benchmark real frente a fuerza bruta.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "serve": "python3 -m http.server 8768"
+  },
+  "keywords": [
+    "hnsw",
+    "vector-search",
+    "ann",
+    "threejs",
+    "rag",
+    "embeddings",
+    "visualization",
+    "javascript"
+  ],
+  "author": "Andres De La Torre F.",
+  "license": "MIT"
+}

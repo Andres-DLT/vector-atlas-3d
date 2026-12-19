@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vector Atlas 3D — Índice HNSW desde cero + explorador multicapa Three.js</title>
+  <meta name="description" content="Índice vectorial HNSW construido desde cero en JavaScript puro con visualizador 3D multicapa en Three.js mostrando saltos entre capas en vivo y benchmark real contra fuerza bruta.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="masthead">
+      <div class="masthead-brand">
+        <img src="assets/favicon.svg" alt="" width="38" height="38" class="brand-mark">
+        <div>
+          <h1 data-i18n="appTitle">Vector Atlas 3D</h1>
+          <p class="masthead-subtitle" data-i18n="appSubtitle">
+            Índice vectorial HNSW construido desde cero (sin librerías) + explorador multicapa 3D en Three.js con saltos en vivo y benchmark frente a fuerza bruta.
+          </p>
+        </div>
+      </div>
+
+      <div class="masthead-controls">
+        <label class="field-compact">
+          <span data-i18n="datasetLabel">Dataset</span>
+          <select id="dataset-select" aria-label="Seleccionar dataset vectorial">
+            <option value="semantico" data-i18n="dsSemantico">Atlas Semántico IA (160 vec · 16D)</option>
+            <option value="clusters" data-i18n="dsClusters">Clústeres Gaussianos (240 vec · 16D)</option>
+            <option value="espiral" data-i18n="dsEspiral">Variedad Espiral (200 vec · 16D)</option>
+          </select>
+        </label>
+        <div class="btn-group">
+          <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
+          <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="telemetry-strip" aria-label="Métricas de búsqueda HNSW">
+      <div class="metric">
+        <span class="metric-label" data-i18n="mRecall">Recall@K</span>
+        <strong id="metric-recall" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mEvals">Distancias (HNSW / Bruta)</span>
+        <strong id="metric-evals" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mSpeedup">Ahorro de cómputo</span>
+        <strong id="metric-speedup" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mLayers">Capas HNSW</span>
+        <strong id="metric-layers" class="metric-value mono">—</strong>
+      </div>
+      <div class="metric">
+        <span class="metric-label" data-i18n="mStep">Paso de búsqueda</span>
+        <strong id="metric-step" class="metric-value mono">—</strong>
+      </div>
+    </section>
+
+    <form id="query-form" class="query-bar">
+      <label class="field-grow">
+        <span class="field-caption" data-i18n="queryLabel">Consulta semántica o nodo objetivo</span>
+        <input type="text" id="query-input" class="mono" placeholder="p. ej. atención transformer, consenso raft, shaders webgl…">
+      </label>
+      <div class="btn-group">
+        <button type="submit" class="btn btn-accent" data-i18n="btnSearch">Buscar en HNSW</button>
+        <button type="button" id="btn-random-query" class="btn btn-secondary" data-i18n="btnRandomQuery">Consulta al azar</button>
+        <button type="button" id="btn-animate" class="btn btn-primary" data-i18n="btnAnimate">Animar saltos</button>
+      </div>
+    </form>
+
+    <main class="workspace-grid">
+      <section class="stage-column">
+        <div class="stage-toolbar">
+          <div class="step-scrub">
+            <input type="range" id="step-slider" min="0" max="0" value="0" aria-label="Paso de búsqueda HNSW">
+            <span id="step-readout" class="mono muted-note">—</span>
+          </div>
+          <div class="toggle-group">
+            <label class="chk-pill"><input type="checkbox" id="chk-edges" checked> <span data-i18n="toggleEdges">Aristas</span></label>
+            <label class="chk-pill"><input type="checkbox" id="chk-orbit"> <span data-i18n="toggleOrbit">Auto-órbita</span></label>
+          </div>
+        </div>
+
+        <div class="viewport-wrap">
+          <div id="atlas-viewport" class="atlas-viewport" aria-label="Explorador 3D multicapa del grafo HNSW"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="card-head">
+            <h2 data-i18n="traceTitle">Traza paso a paso entre capas</h2>
+            <div id="layer-stats" class="layer-pills"></div>
+          </div>
+          <div id="trace-log" class="trace-log"></div>
+        </div>
+      </section>
+
+      <aside class="sidebar-column">
+        <article class="panel-card">
+          <h2 data-i18n="resultsTitle">Top-K vecinos encontrados (HNSW vs exacto)</h2>
+          <div id="results-list" class="results-list"></div>
+        </article>
+
+        <article class="panel-card">
+          <h2 data-i18n="benchTitle">Benchmark real: Recall@K vs. coste (efSearch)</h2>
+          <div class="canvas-frame">
+            <canvas id="benchmark-canvas" width="420" height="190"></canvas>
+          </div>
+        </article>
+
+        <article class="panel-card">
+          <h2 data-i18n="paramsTitle">Parámetros del índice HNSW</h2>
+          <div class="params-grid">
+            <label class="slider-row">
+              <span>M (enlaces/capa) <strong id="val-m" class="mono">8</strong></span>
+              <input type="range" id="slider-m" min="4" max="16" step="2" value="8">
+            </label>
+            <label class="slider-row">
+              <span>efConstruction <strong id="val-efc" class="mono">48</strong></span>
+              <input type="range" id="slider-efc" min="16" max="96" step="8" value="48">
+            </label>
+            <label class="slider-row">
+              <span>efSearch <strong id="val-efs" class="mono">28</strong></span>
+              <input type="range" id="slider-efs" min="6" max="80" step="2" value="28">
+            </label>
+            <label class="slider-row">
+              <span>Top-K <strong id="val-k" class="mono">8</strong></span>
+              <input type="range" id="slider-k" min="3" max="15" step="1" value="8">
+            </label>
+            <label class="field-compact">
+              <span>Métrica</span>
+              <select id="metric-select">
+                <option value="cosine">Coseno (1 − cos)</option>
+                <option value="l2">Euclidiana (L2)</option>
+              </select>
+            </label>
+            <button type="button" id="btn-rebuild" class="btn btn-secondary" data-i18n="btnRebuild">Reconstruir índice</button>
+          </div>
+        </article>
+      </aside>
+    </main>
+
+    <footer class="site-footer">
+      <span data-i18n="footerNote">Vector Atlas 3D — Índice HNSW desde cero + Three.js (puente con fundamenta-rag)</span>
+      <a href="https://github.com/Andres-DLT/vector-atlas-3d" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
+    </footer>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
