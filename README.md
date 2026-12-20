@@ -5,6 +5,8 @@ Este explorador deja seguir cada salto de un índice HNSW (*Hierarchical Navigab
 
 [**Explorar el atlas**](https://andres-dlt.github.io/vector-atlas-3d/) · [Motor HNSW](src/hnsw.js) · [Experimento reproducible](#experimento-reproducible)
 
+**[Comparativa de 3.000 consultas](experiments/README.md)** · En la espiral, ampliar la búsqueda recupera vecinos que faltaban. En el atlas semántico, solo aumenta el coste. Incluye el código y las seis configuraciones.
+
 ## Sigue una consulta
 
 1. Abre **Atlas Semántico IA** con los valores iniciales. Busca `atención transformer logit lens` con **Buscar en HNSW**.
