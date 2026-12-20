@@ -32,6 +32,7 @@ export class HNSWScene3D {
     this.callbacks = callbacks;
     this.index = null;
     this.dark = false;
+    this.lang = 'es';
     this.showEdges = true;
     this.autoOrbit = false;
     this.isWebGL = false;
@@ -44,6 +45,8 @@ export class HNSWScene3D {
     this._nodeMeshes = [];
     this._edgeGroup = null;
     this._traceGroup = null;
+    this._sweepGroup = null;
+    this._sweepUntil = 0;
     this._beacon = null;
     this._currentSearch = null;
     this._stepIdx = 0;
@@ -75,8 +78,10 @@ export class HNSWScene3D {
 
       this.graphGroup = new THREE.Group();
       this.traceGroup = new THREE.Group();
+      this.sweepGroup = new THREE.Group();
       this.scene.add(this.graphGroup);
       this.scene.add(this.traceGroup);
+      this.scene.add(this.sweepGroup);
 
       this.isWebGL = true;
       this.applyTheme(this.dark);
@@ -104,6 +109,14 @@ export class HNSWScene3D {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
+    }
+  }
+
+  setLanguage(lang) {
+    this.lang = lang === 'en' ? 'en' : 'es';
+    if (this.index) {
+      this.setIndex(this.index);
+      if (this._currentSearch) this.renderSearchStep(this._currentSearch, this._stepIdx);
     }
   }
 
@@ -224,7 +237,13 @@ export class HNSWScene3D {
       frame.position.y = y - 0.08;
       this.graphGroup.add(frame);
 
-      const lbl = makeLayerLabel(l === 0 ? 'CAPA 0 · base' : `CAPA ${l} · expreso`, this.dark);
+      const labelText =
+        l === 0
+          ? this.lang === 'en' ? 'LAYER 0 · Streets (all)' : 'CAPA 0 · Calles (todos)'
+          : l === 1
+            ? this.lang === 'en' ? 'LAYER 1 · Avenues' : 'CAPA 1 · Avenidas'
+            : this.lang === 'en' ? `LAYER ${l} · Highway` : `CAPA ${l} · Autopista`;
+      const lbl = makeLayerLabel(labelText, this.dark);
       lbl.position.set(-planeSize / 2 + 5.5, y + 0.9, -planeSize / 2 + 1.2);
       this.graphGroup.add(lbl);
     }
@@ -376,6 +395,26 @@ export class HNSWScene3D {
     }
   }
 
+  /** Pulso visual temporal sobre todos los nodos de Capa 0 para ilustrar Fuerza Bruta (N/N). */
+  triggerBruteSweep(durationMs = 1500) {
+    if (!this.isWebGL || !this.index || !this.sweepGroup) return;
+    const THREE = window.THREE;
+    this._clearGroup(this.sweepGroup);
+    const haloGeo = new THREE.SphereGeometry(0.68, 8, 8);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xe06d49,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.55,
+    });
+    for (const n of this.index.nodes) {
+      const m = new THREE.Mesh(haloGeo, haloMat);
+      m.position.set(n.meta.px, 0, n.meta.pz);
+      this.sweepGroup.add(m);
+    }
+    this._sweepUntil = performance.now() + durationMs;
+  }
+
   _startLoop() {
     const tick = () => {
       if (this.autoOrbit) this.desiredSpherical.theta += 0.003;
@@ -384,6 +423,11 @@ export class HNSWScene3D {
       this.spherical.radius += (this.desiredSpherical.radius - this.spherical.radius) * k;
       this.spherical.theta += (this.desiredSpherical.theta - this.spherical.theta) * k;
       this.spherical.phi += (this.desiredSpherical.phi - this.spherical.phi) * k;
+
+      if (this._sweepUntil && performance.now() > this._sweepUntil) {
+        this._clearGroup(this.sweepGroup);
+        this._sweepUntil = 0;
+      }
 
       if (this.isWebGL) {
         const { radius, theta, phi } = this.spherical;

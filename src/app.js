@@ -1,7 +1,7 @@
 /**
- * Controlador principal de Vector Atlas 3D: construye el índice HNSW en vivo,
- * ejecuta consultas semánticas o por clic de nodo, anima los saltos entre capas
- * y grafica la curva real de Recall@K frente a fuerza bruta.
+ * Controlador principal de Vector Atlas 3D: modo Guiado vs. Laboratorio,
+ * 5 micro-experimentos, chips rápidos, comparativa visual HNSW vs. Fuerza Bruta,
+ * saltos 3D animados y benchmark real de Recall@K.
  */
 
 import { HNSWIndex, PRNG } from './hnsw.js';
@@ -18,6 +18,12 @@ class VectorAtlasApp {
   constructor() {
     this.i18n = createTranslator('es');
     this.theme = 'light';
+    this.viewMode = 'guided';
+    this.activeLesson = 0;
+    this.lessonsDone = new Set();
+    this.lessonsVisible = true;
+    this._efToggleLow = true;
+
     this.datasetId = 'semantico';
     this.M = 8;
     this.efConstruction = 48;
@@ -41,12 +47,18 @@ class VectorAtlasApp {
     });
 
     this._bindEvents();
+    this.setLanguage('es');
+    this.setView('guided');
+    this._selectLesson(0);
     this.rebuildIndex();
   }
 
   _cacheDom() {
     const id = (x) => document.getElementById(x);
     this.el = {
+      btnViewGuided: id('btn-view-guided'),
+      btnViewLab: id('btn-view-lab'),
+      btnOpenLab: id('btn-open-lab'),
       datasetSelect: id('dataset-select'),
       btnLang: id('btn-lang'),
       btnTheme: id('btn-theme'),
@@ -57,8 +69,17 @@ class VectorAtlasApp {
       mLayers: id('metric-layers'),
       mStep: id('metric-step'),
 
+      lessonStrip: id('lesson-strip'),
+      lessonBody: id('lesson-body'),
+      btnToggleLessons: id('btn-toggle-lessons'),
+      lessonTitle: id('lesson-title'),
+      lessonDesc: id('lesson-desc'),
+      btnLessonTry: id('btn-lesson-try'),
+      btnLessonNext: id('btn-lesson-next'),
+
       queryForm: id('query-form'),
       queryInput: id('query-input'),
+      queryChips: id('query-chips'),
       btnRandomQuery: id('btn-random-query'),
       btnAnimate: id('btn-animate'),
       stepSlider: id('step-slider'),
@@ -66,6 +87,13 @@ class VectorAtlasApp {
       chkEdges: id('chk-edges'),
       chkOrbit: id('chk-orbit'),
       viewportHost: id('atlas-viewport'),
+
+      raceCard: id('race-card'),
+      raceHnswText: id('race-hnsw-text'),
+      raceBruteText: id('race-brute-text'),
+      raceBarHnsw: id('race-bar-hnsw'),
+      raceBarBrute: id('race-bar-brute'),
+      raceScaleNote: id('race-scale-note'),
 
       sliderM: id('slider-m'),
       valM: id('val-m'),
@@ -85,7 +113,107 @@ class VectorAtlasApp {
     };
   }
 
+  setView(mode) {
+    this.viewMode = mode === 'lab' ? 'lab' : 'guided';
+    document.body.setAttribute('data-view', this.viewMode);
+    this.el.btnViewGuided.classList.toggle('is-active', this.viewMode === 'guided');
+    this.el.btnViewLab.classList.toggle('is-active', this.viewMode === 'lab');
+    this.scene3d.resize();
+  }
+
+  _selectLesson(idx) {
+    this.activeLesson = Math.max(0, Math.min(4, idx));
+    const n = this.activeLesson + 1;
+    this.el.lessonTitle.textContent = this.i18n.t(`l${n}Title`);
+    this.el.lessonDesc.textContent = this.i18n.t(`l${n}Body`);
+    this.el.btnLessonTry.textContent = this.i18n.t(`l${n}Action`);
+    document.querySelectorAll('.lesson-tab').forEach((tab) => {
+      const ti = Number(tab.dataset.lesson);
+      tab.classList.toggle('is-active', ti === this.activeLesson);
+      tab.classList.toggle('is-done', this.lessonsDone.has(ti));
+    });
+  }
+
+  _runLesson(idx) {
+    this.lessonsDone.add(idx);
+    if (idx === 0) {
+      if (this.datasetId !== 'semantico') {
+        this.datasetId = 'semantico';
+        this.el.datasetSelect.value = 'semantico';
+        this.rebuildIndex();
+      }
+      const q = this.i18n.lang === 'en' ? 'attention transformer' : 'atención transformer';
+      this.el.queryInput.value = q;
+      this.runTextQuery(q, true);
+    } else if (idx === 1) {
+      this.setSearchStep(0);
+      this.startAnimation();
+    } else if (idx === 2) {
+      this.scene3d.triggerBruteSweep(1600);
+      this._renderRaceCard(true);
+      this.setSearchStep(0);
+      this.startAnimation();
+    } else if (idx === 3) {
+      this.efSearch = this._efToggleLow ? 8 : 48;
+      this._efToggleLow = !this._efToggleLow;
+      this.el.sliderEfS.value = String(this.efSearch);
+      this.el.valEfS.textContent = String(this.efSearch);
+      this.runTextQuery(this.el.queryInput.value, false);
+      drawBenchmarkChart(this.el.benchCanvas, this.lastSweep, this.efSearch, this.theme === 'dark');
+    } else if (idx === 4) {
+      this.datasetId = 'espiral';
+      this.el.datasetSelect.value = 'espiral';
+      this.scene3d.autoOrbit = true;
+      this.el.chkOrbit.checked = true;
+      this.rebuildIndex();
+      this.setSearchStep(0);
+      this.startAnimation();
+    }
+    this._selectLesson(idx);
+  }
+
   _bindEvents() {
+    this.el.btnViewGuided.addEventListener('click', () => this.setView('guided'));
+    this.el.btnViewLab.addEventListener('click', () => this.setView('lab'));
+    this.el.btnOpenLab.addEventListener('click', () => this.setView('lab'));
+
+    this.el.btnToggleLessons.addEventListener('click', () => {
+      this.lessonsVisible = !this.lessonsVisible;
+      this.el.lessonBody.hidden = !this.lessonsVisible;
+      this.el.btnToggleLessons.textContent = this.lessonsVisible
+        ? this.i18n.t('btnHideLessons')
+        : this.i18n.t('btnShowLessons');
+    });
+
+    document.querySelectorAll('.lesson-tab').forEach((tab) => {
+      tab.addEventListener('click', () => this._selectLesson(Number(tab.dataset.lesson)));
+    });
+    this.el.btnLessonTry.addEventListener('click', () => this._runLesson(this.activeLesson));
+    this.el.btnLessonNext.addEventListener('click', () => this._selectLesson((this.activeLesson + 1) % 5));
+
+    document.querySelectorAll('.btn-help[data-help]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.help);
+        if (!target) return;
+        const open = target.hidden;
+        target.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+
+    this.el.queryChips.querySelectorAll('[data-query]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = btn.dataset.query;
+        this.el.queryInput.value = q;
+        if (this.datasetId !== 'semantico') {
+          this.datasetId = 'semantico';
+          this.el.datasetSelect.value = 'semantico';
+          this.rebuildIndex();
+        }
+        this.runTextQuery(q, true);
+      });
+    });
+
     this.el.datasetSelect.addEventListener('change', () => {
       this.datasetId = this.el.datasetSelect.value;
       this.rebuildIndex();
@@ -95,7 +223,7 @@ class VectorAtlasApp {
 
     this.el.queryForm.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      this.runTextQuery(this.el.queryInput.value);
+      this.runTextQuery(this.el.queryInput.value, true);
     });
     this.el.btnRandomQuery.addEventListener('click', () => {
       const pick = Math.floor(this._qRng.next() * this.index.nodes.length);
@@ -196,11 +324,13 @@ class VectorAtlasApp {
 
     this.el.mRecall.textContent = `${Math.round(recall * 100)} %`;
     this.el.mEvals.textContent = `${this.lastSearch.distComputations} / ${this.lastBrute.distComputations}`;
-    this.el.mSpeedup.textContent = `${speedup.toFixed(1)}× menos`;
+    this.el.mSpeedup.textContent =
+      this.i18n.lang === 'en' ? `${speedup.toFixed(1)}× fewer` : `${speedup.toFixed(1)}× menos`;
 
     const maxStep = Math.max(0, this.lastSearch.trace.length - 1);
     this.el.stepSlider.max = String(maxStep);
     this._renderResults();
+    this._renderRaceCard(false);
 
     if (animate) {
       this.setSearchStep(0);
@@ -208,6 +338,34 @@ class VectorAtlasApp {
     } else {
       this.setSearchStep(maxStep);
     }
+  }
+
+  _renderRaceCard(replayAnim = false) {
+    if (!this.lastSearch || !this.lastBrute) return;
+    const hnsw = this.lastSearch.distComputations;
+    const brute = Math.max(1, this.lastBrute.distComputations);
+    const pct = Math.min(100, Math.round((hnsw / brute) * 100));
+    const ratio = (brute / Math.max(1, hnsw)).toFixed(1);
+
+    this.el.raceHnswText.textContent = `${hnsw} / ${brute} (${pct}%)`;
+    this.el.raceBruteText.textContent = `${brute} / ${brute} (100%)`;
+
+    if (replayAnim) {
+      this.el.raceBarHnsw.style.width = '0%';
+      this.el.raceBarBrute.style.width = '0%';
+      requestAnimationFrame(() => {
+        this.el.raceBarHnsw.style.width = `${pct}%`;
+        this.el.raceBarBrute.style.width = '100%';
+      });
+    } else {
+      this.el.raceBarHnsw.style.width = `${pct}%`;
+      this.el.raceBarBrute.style.width = '100%';
+    }
+
+    this.el.raceScaleNote.textContent =
+      this.i18n.lang === 'en'
+        ? `At this query size HNSW saves ${ratio}× work. At 1,000,000 documents: 1,000,000 brute checks vs. ~400 with HNSW.`
+        : `En esta consulta HNSW ahorra ${ratio}× de trabajo. En 1,000,000 documentos: 1,000,000 revisiones vs. ~400 con HNSW.`;
   }
 
   setSearchStep(idx) {
@@ -218,15 +376,24 @@ class VectorAtlasApp {
     this.el.mStep.textContent = `${this.stepIdx + 1} / ${maxS + 1}`;
 
     const ev = this.lastSearch.trace[this.stepIdx];
+    const en = this.i18n.lang === 'en';
     if (ev) {
       if (ev.type === 'enter') {
-        this.el.stepReadout.textContent = `Entrada L${ev.layer} → #${ev.nodeId} (d=${ev.dist.toFixed(3)})`;
+        this.el.stepReadout.textContent = en
+          ? `Enter L${ev.layer} → #${ev.nodeId} (d=${ev.dist.toFixed(3)})`
+          : `Entrada L${ev.layer} → #${ev.nodeId} (d=${ev.dist.toFixed(3)})`;
       } else if (ev.type === 'hop') {
-        this.el.stepReadout.textContent = `Salto L${ev.layer}: #${ev.from} → #${ev.to} (d=${ev.dist.toFixed(3)})`;
+        this.el.stepReadout.textContent = en
+          ? `Hop L${ev.layer}: #${ev.from} → #${ev.to} (d=${ev.dist.toFixed(3)})`
+          : `Salto L${ev.layer}: #${ev.from} → #${ev.to} (d=${ev.dist.toFixed(3)})`;
       } else if (ev.type === 'drop') {
-        this.el.stepReadout.textContent = `Descenso L${ev.fromLayer} ↓ L${ev.toLayer} en #${ev.nodeId}`;
+        this.el.stepReadout.textContent = en
+          ? `Drop L${ev.fromLayer} ↓ L${ev.toLayer} @ #${ev.nodeId}`
+          : `Descenso L${ev.fromLayer} ↓ L${ev.toLayer} en #${ev.nodeId}`;
       } else {
-        this.el.stepReadout.textContent = `Capa 0: #${ev.from} → #${ev.to} (${ev.accepted ? 'aceptado' : 'descartado'}, d=${ev.dist.toFixed(3)})`;
+        this.el.stepReadout.textContent = en
+          ? `Layer 0: #${ev.from} → #${ev.to} (${ev.accepted ? 'kept' : 'skipped'}, d=${ev.dist.toFixed(3)})`
+          : `Capa 0: #${ev.from} → #${ev.to} (${ev.accepted ? 'aceptado' : 'descartado'}, d=${ev.dist.toFixed(3)})`;
       }
     }
 
@@ -306,6 +473,18 @@ class VectorAtlasApp {
       n.textContent = this.i18n.t(k);
     });
     this.el.btnTheme.textContent = this.theme === 'light' ? this.i18n.t('themeDark') : this.i18n.t('themeLight');
+    this.el.btnAnimate.textContent = this.isAnimating ? this.i18n.t('btnPause') : this.i18n.t('btnAnimate');
+    this.el.btnToggleLessons.textContent = this.lessonsVisible
+      ? this.i18n.t('btnHideLessons')
+      : this.i18n.t('btnShowLessons');
+    this.scene3d.setLanguage(lang);
+    this._selectLesson(this.activeLesson);
+    this._renderRaceCard(false);
+    if (this.lastSearch && this.lastBrute) {
+      const speedup = this.lastBrute.distComputations / Math.max(1, this.lastSearch.distComputations);
+      this.el.mSpeedup.textContent = lang === 'en' ? `${speedup.toFixed(1)}× fewer` : `${speedup.toFixed(1)}× menos`;
+    }
+    if (this.lastSearch) this.setSearchStep(this.stepIdx);
   }
 
   setTheme(theme) {
