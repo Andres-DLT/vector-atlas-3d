@@ -4,7 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Vector Atlas 3D — Índice HNSW desde cero + explorador multicapa Three.js</title>
-  <meta name="description" content="Índice vectorial HNSW construido desde cero en JavaScript puro con visualizador 3D multicapa en Three.js mostrando saltos entre capas en vivo y benchmark real contra fuerza bruta.">
+  <meta name="description" content="Índice vectorial HNSW construido desde cero en JavaScript puro con visualizador 3D multicapa en Three.js: saltos entre capas en vivo y benchmark real contra fuerza bruta.">
+  <link rel="canonical" href="https://andres-dlt.github.io/vector-atlas-3d/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vector Atlas 3D">
+  <meta property="og:url" content="https://andres-dlt.github.io/vector-atlas-3d/">
+  <meta property="og:title" content="Vector Atlas 3D — Índice HNSW desde cero + explorador multicapa Three.js">
+  <meta property="og:description" content="Índice vectorial HNSW construido desde cero en JavaScript puro con visualizador 3D multicapa en Three.js: saltos entre capas en vivo y curva Recall@K vs. Latencia.">
+  <meta property="og:image" content="https://andres-dlt.github.io/vector-atlas-3d/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Vector Atlas 3D: explorador interactivo multicapa HNSW y gráfico Recall vs. Latencia">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vector Atlas 3D — Índice HNSW desde cero + explorador multicapa Three.js">
+  <meta name="twitter:description" content="Explora en 3D cómo busca HNSW por capas y mide Recall@K frente a latencia y fuerza bruta en vivo.">
+  <meta name="twitter:image" content="https://andres-dlt.github.io/vector-atlas-3d/assets/og.png">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,6 +26,9 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body data-view="guided">
+  <a href="#main-content" class="skip-link" data-i18n="skipLink">Saltar al contenido principal</a>
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
   <div class="app-shell">
     <header class="masthead">
       <div class="masthead-brand">
@@ -25,26 +42,28 @@
       </div>
 
       <div class="masthead-controls">
-        <div class="view-toggle" role="group" aria-label="Nivel de interfaz">
+        <div class="view-toggle" role="group" aria-label="Nivel de interfaz" data-i18n-aria="ariaLevel">
           <button type="button" id="btn-view-guided" class="seg-btn is-active" data-view-target="guided" data-i18n="viewGuided">Guiado</button>
           <button type="button" id="btn-view-lab" class="seg-btn" data-view-target="lab" data-i18n="viewLab">Laboratorio</button>
         </div>
         <label class="field-compact lab-only">
           <span data-i18n="datasetLabel">Dataset</span>
-          <select id="dataset-select" aria-label="Seleccionar dataset vectorial">
-            <option value="semantico" data-i18n="dsSemantico">Atlas Semántico IA (160 vec · 16D)</option>
-            <option value="clusters" data-i18n="dsClusters">Clústeres Gaussianos (240 vec · 16D)</option>
-            <option value="espiral" data-i18n="dsEspiral">Variedad Espiral (200 vec · 16D)</option>
+          <select id="dataset-select" aria-label="Seleccionar dataset vectorial" data-i18n-aria="ariaDataset">
+            <option value="semantico" data-i18n="dsSemantico">Atlas Semántico IA</option>
+            <option value="clusters" data-i18n="dsClusters">Clústeres Gaussianos</option>
+            <option value="espiral" data-i18n="dsEspiral">Variedad Espiral</option>
           </select>
         </label>
         <div class="btn-group">
-          <button type="button" id="btn-lang" class="btn btn-ghost mono">ES / en</button>
-          <button type="button" id="btn-theme" class="btn btn-ghost" data-i18n="themeDark">Oscuro</button>
+          <button type="button" id="btn-share" class="btn btn-secondary btn-compact" data-i18n="btnShare" aria-label="Copiar enlace con configuración actual" data-i18n-aria="ariaShare">Copiar enlace</button>
+          <button type="button" id="btn-tour" class="btn btn-ghost btn-compact" data-i18n="btnTour" aria-label="Abrir tour de bienvenida" data-i18n-aria="ariaTourBtn">Tour</button>
+          <button type="button" id="btn-lang" class="btn btn-ghost btn-compact mono" aria-label="Cambiar idioma" data-i18n-aria="ariaLang">ES / en</button>
+          <button type="button" id="btn-theme" class="btn btn-ghost btn-compact" data-i18n="themeDark" aria-label="Cambiar tema visual" data-i18n-aria="ariaTheme">Oscuro</button>
         </div>
       </div>
     </header>
 
-    <section class="telemetry-strip" aria-label="Métricas de búsqueda HNSW">
+    <section class="telemetry-strip" aria-label="Métricas de búsqueda HNSW" data-i18n-aria="ariaMetrics">
       <div class="metric">
         <span class="metric-label" data-i18n="mRecall">Precisión (Recall@K)</span>
         <strong id="metric-recall" class="metric-value mono">—</strong>
@@ -68,7 +87,7 @@
     </section>
 
     <!-- RECORRIDO EDUCATIVO VISUAL (5 EXPERIMENTOS EN 1 CLIC) -->
-    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo">
+    <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
         <div class="lesson-tabs" role="tablist">
@@ -82,11 +101,11 @@
       </div>
       <div class="lesson-body" id="lesson-body">
         <div class="lesson-copy">
-          <strong id="lesson-title" data-i18n="l1Title">Conceptos parecidos viven cerca en el espacio 3D</strong>
-          <p id="lesson-desc" data-i18n="l1Body">Las IA convierten frases en coordenadas llamadas vectores. Aunque dos términos se escriban distinto, si significan algo parecido aparecen juntos en este atlas.</p>
+          <strong id="lesson-title">Conceptos parecidos viven cerca en el espacio 3D</strong>
+          <p id="lesson-desc">Las IA convierten frases en coordenadas llamadas vectores. Aunque dos términos se escriban distinto, si significan algo parecido aparecen juntos en este atlas.</p>
         </div>
         <div class="lesson-actions">
-          <button type="button" id="btn-lesson-try" class="btn btn-accent" data-i18n="l1Action">Buscar "atención transformer"</button>
+          <button type="button" id="btn-lesson-try" class="btn btn-accent">Buscar "atención transformer"</button>
           <button type="button" id="btn-lesson-next" class="btn btn-secondary" data-i18n="btnLessonNext">Siguiente →</button>
         </div>
       </div>
@@ -96,7 +115,7 @@
       <div class="query-row">
         <label class="field-grow">
           <span class="field-caption" data-i18n="queryLabel">¿Qué concepto quieres buscar?</span>
-          <input type="text" id="query-input" class="mono" placeholder="p. ej. atención transformer, consenso raft, shaders webgl…">
+          <input type="text" id="query-input" class="mono" placeholder="p. ej. atención transformer, consenso raft, shaders webgl…" data-i18n-placeholder="queryPlaceholder">
         </label>
         <div class="btn-group">
           <button type="submit" class="btn btn-accent" data-i18n="btnSearch">Buscar</button>
@@ -106,32 +125,32 @@
         </div>
       </div>
       <div id="query-chips" class="query-chips">
-        <button type="button" class="q-chip mono" data-query="atención transformer">atención transformer</button>
-        <button type="button" class="q-chip mono" data-query="consenso raft">consenso raft</button>
-        <button type="button" class="q-chip mono" data-query="shaders webgl">shaders webgl</button>
+        <button type="button" class="q-chip mono" data-chip="chip1" data-i18n="chip1">atención transformer</button>
+        <button type="button" class="q-chip mono" data-chip="chip2" data-i18n="chip2">consenso raft</button>
+        <button type="button" class="q-chip mono" data-chip="chip3" data-i18n="chip3">shaders webgl</button>
       </div>
     </form>
 
-    <main class="workspace-grid">
+    <main id="main-content" class="workspace-grid">
       <section class="stage-column">
         <div class="stage-toolbar">
           <div class="step-scrub">
-            <input type="range" id="step-slider" min="0" max="0" value="0" aria-label="Paso de búsqueda HNSW">
+            <input type="range" id="step-slider" min="0" max="0" value="0" aria-label="Paso de búsqueda HNSW" data-i18n-aria="ariaStep">
             <span id="step-readout" class="mono muted-note">—</span>
           </div>
           <div class="toggle-group">
             <label class="chk-pill"><input type="checkbox" id="chk-edges" checked> <span data-i18n="toggleEdges">Aristas</span></label>
             <label class="chk-pill"><input type="checkbox" id="chk-orbit"> <span data-i18n="toggleOrbit">Auto-órbita</span></label>
-            <button type="button" class="btn-help" data-help="help-atlas" aria-expanded="false" data-i18n="btnExplain">?</button>
+            <button type="button" class="btn-help" data-help="help-atlas" aria-expanded="false" aria-label="Mostrar explicación" data-i18n-aria="ariaHelp" data-i18n="btnExplain">?</button>
           </div>
         </div>
         <div id="help-atlas" class="edu-drawer" hidden data-i18n="helpAtlas"></div>
 
         <div class="canvas-card">
           <div class="viewport-wrap">
-            <div id="atlas-viewport" class="atlas-viewport" aria-label="Explorador 3D multicapa del grafo HNSW"></div>
+            <div id="atlas-viewport" class="atlas-viewport" aria-label="Explorador 3D multicapa del grafo HNSW" data-i18n-aria="ariaViewport"></div>
           </div>
-          <div class="visual-legend" aria-label="Leyenda del grafo 3D">
+          <div class="visual-legend" aria-label="Leyenda del grafo 3D" data-i18n-aria="ariaLegend">
             <span class="leg-item"><i class="swatch sw-hwy"></i><span data-i18n="legHighway">Piso alto (Autopista)</span></span>
             <span class="leg-item"><i class="swatch sw-street"></i><span data-i18n="legStreet">Capa 0 (Calles / todos)</span></span>
             <span class="leg-item"><i class="swatch sw-hop"></i><span data-i18n="legHop">Salto HNSW</span></span>
@@ -144,7 +163,7 @@
         <article id="race-card" class="panel-card">
           <div class="card-head compact">
             <h2 data-i18n="raceTitle">Comparativa en vivo: HNSW vs. Fuerza Bruta</h2>
-            <button type="button" class="btn-help" data-help="help-race" aria-expanded="false" data-i18n="btnExplain">?</button>
+            <button type="button" class="btn-help" data-help="help-race" aria-expanded="false" aria-label="Mostrar explicación" data-i18n-aria="ariaHelp" data-i18n="btnExplain">?</button>
           </div>
           <div id="help-race" class="edu-drawer" hidden data-i18n="helpRace"></div>
           <div class="race-rows">
@@ -173,7 +192,7 @@
         <article class="panel-card">
           <div class="card-head compact">
             <h2 data-i18n="resultsTitle">Conceptos más parecidos (Top-K)</h2>
-            <button type="button" class="btn-help" data-help="help-results" aria-expanded="false" data-i18n="btnExplain">?</button>
+            <button type="button" class="btn-help" data-help="help-results" aria-expanded="false" aria-label="Mostrar explicación" data-i18n-aria="ariaHelp" data-i18n="btnExplain">?</button>
           </div>
           <div id="help-results" class="edu-drawer" hidden data-i18n="helpResults"></div>
           <div id="results-list" class="results-list"></div>
@@ -181,45 +200,69 @@
 
         <article class="panel-card lab-only">
           <div class="card-head compact">
-            <h2 data-i18n="benchTitle">Benchmark real: Recall@K vs. coste (efSearch)</h2>
-            <button type="button" class="btn-help" data-help="help-bench" aria-expanded="false" data-i18n="btnExplain">?</button>
+            <h2 data-i18n="benchTitle">Recall@K vs. Latencia y Velocidad</h2>
+            <div class="bench-head-actions">
+              <div class="mini-toggle" role="group" aria-label="Eje horizontal del benchmark" data-i18n-aria="ariaChartMode">
+                <button type="button" id="btn-bench-evals" class="mini-seg is-active" data-i18n="benchModeEvals">Evaluaciones</button>
+                <button type="button" id="btn-bench-ms" class="mini-seg" data-i18n="benchModeMs">Latencia (ms)</button>
+              </div>
+              <button type="button" class="btn-help" data-help="help-bench" aria-expanded="false" aria-label="Mostrar explicación" data-i18n-aria="ariaHelp" data-i18n="btnExplain">?</button>
+            </div>
           </div>
           <div id="help-bench" class="edu-drawer" hidden data-i18n="helpBench"></div>
           <div class="canvas-frame">
-            <canvas id="benchmark-canvas" width="420" height="190"></canvas>
+            <svg id="benchmark-chart" class="bench-svg" viewBox="0 0 420 224" role="img" aria-label="Gráfico interactivo de Recall frente a latencia y evaluaciones" data-i18n-aria="ariaChart"></svg>
           </div>
+          <p id="bench-readout" class="bench-readout mono">—</p>
         </article>
 
         <article class="panel-card lab-only">
           <div class="card-head compact">
             <h2 data-i18n="paramsTitle">Parámetros del índice HNSW</h2>
-            <button type="button" class="btn-help" data-help="help-params" aria-expanded="false" data-i18n="btnExplain">?</button>
+            <button type="button" class="btn-help" data-help="help-params" aria-expanded="false" aria-label="Mostrar explicación" data-i18n-aria="ariaHelp" data-i18n="btnExplain">?</button>
           </div>
           <div id="help-params" class="edu-drawer" hidden data-i18n="helpParams"></div>
           <div class="params-grid">
             <label class="slider-row">
-              <span>M (enlaces/capa) <strong id="val-m" class="mono">8</strong></span>
+              <span><span data-i18n="lblVectors">Vectores (N)</span> <strong id="val-n" class="mono">160</strong></span>
+              <input type="range" id="slider-n" min="60" max="500" step="20" value="160">
+            </label>
+            <label class="slider-row">
+              <span><span data-i18n="lblDim">Dimensión (D)</span> <strong id="val-dim" class="mono">16D</strong></span>
+              <input type="range" id="slider-dim" min="3" max="64" step="1" value="16">
+            </label>
+            <label class="slider-row">
+              <span><span data-i18n="lblM">M (enlaces/capa)</span> <strong id="val-m" class="mono">8</strong></span>
               <input type="range" id="slider-m" min="4" max="16" step="2" value="8">
             </label>
             <label class="slider-row">
-              <span>efConstruction <strong id="val-efc" class="mono">48</strong></span>
+              <span><span data-i18n="lblEfC">efConstruction</span> <strong id="val-efc" class="mono">48</strong></span>
               <input type="range" id="slider-efc" min="16" max="96" step="8" value="48">
             </label>
             <label class="slider-row">
-              <span>efSearch <strong id="val-efs" class="mono">28</strong></span>
+              <span><span data-i18n="lblEfS">efSearch</span> <strong id="val-efs" class="mono">28</strong></span>
               <input type="range" id="slider-efs" min="6" max="80" step="2" value="28">
             </label>
             <label class="slider-row">
-              <span>Top-K <strong id="val-k" class="mono">8</strong></span>
+              <span><span data-i18n="lblTopK">Top-K</span> <strong id="val-k" class="mono">8</strong></span>
               <input type="range" id="slider-k" min="3" max="15" step="1" value="8">
             </label>
-            <label class="field-compact">
-              <span>Métrica</span>
-              <select id="metric-select">
-                <option value="cosine">Coseno (1 − cos)</option>
-                <option value="l2">Euclidiana (L2)</option>
-              </select>
-            </label>
+            <div class="params-inline">
+              <label class="field-compact field-grow-sm">
+                <span data-i18n="lblMetric">Métrica</span>
+                <select id="metric-select">
+                  <option value="cosine" data-i18n="metCosine">Coseno (1 − cos)</option>
+                  <option value="l2" data-i18n="metL2">Euclidiana (L2)</option>
+                </select>
+              </label>
+              <label class="field-compact field-seed">
+                <span data-i18n="lblSeed">Semilla</span>
+                <div class="seed-row">
+                  <input type="number" id="input-seed" class="mono" min="1" max="999999" value="2026" aria-label="Semilla aleatoria determinista" data-i18n-aria="ariaSeed">
+                  <button type="button" id="btn-seed-rand" class="btn btn-secondary btn-xs" data-i18n="btnSeedRand">Nueva</button>
+                </div>
+              </label>
+            </div>
             <button type="button" id="btn-rebuild" class="btn btn-secondary" data-i18n="btnRebuild">Reconstruir índice</button>
           </div>
         </article>
@@ -231,8 +274,9 @@
         <span data-i18n="footerNote">Vector Atlas 3D — Índice HNSW desde cero + Three.js (puente con fundamenta-rag)</span>
         <a href="https://github.com/Andres-DLT/vector-atlas-3d" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Código fuente en GitHub</a>
       </div>
-      <nav class="portfolio-strip" aria-label="Portfolio demos">
+      <nav class="portfolio-strip" aria-label="Demos del portafolio" data-i18n-aria="ariaPortfolio">
         <span class="pf-label" data-i18n="pfSeries">Explora la serie:</span>
+        <a href="https://andres-dlt.github.io/" class="pf-home" data-i18n="pfHome">← Portafolio</a>
         <a href="https://andres-dlt.github.io/micro-gpt-cristal/">Micro-GPT</a>
         <a href="https://andres-dlt.github.io/repo-metropolis/">Repo Metropolis</a>
         <a href="https://andres-dlt.github.io/radiance-sand/">Radiance Sand</a>
@@ -241,6 +285,30 @@
         <a href="https://andres-dlt.github.io/criaturas-evolutivas/">Criaturas</a>
       </nav>
     </footer>
+  </div>
+
+  <!-- Tour de bienvenida en 3 pasos (mostrado una vez vía localStorage: vector_atlas_tour_v1) -->
+  <div id="tour-backdrop" class="tour-backdrop" hidden>
+    <div id="tour-dialog" class="tour-dialog" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body" aria-label="Tour de bienvenida en 3 pasos" data-i18n-aria="ariaTour">
+      <div class="tour-head">
+        <span id="tour-step-badge" class="tour-badge mono">Paso 1 de 3</span>
+        <button type="button" id="btn-tour-close" class="tour-close" aria-label="Cerrar tour" data-i18n-aria="tourClose">×</button>
+      </div>
+      <h2 id="tour-title" class="tour-title">1. Qué ves</h2>
+      <p id="tour-body" class="tour-body"></p>
+      <div class="tour-dots" aria-hidden="true">
+        <span class="tour-dot is-active" data-dot="0"></span>
+        <span class="tour-dot" data-dot="1"></span>
+        <span class="tour-dot" data-dot="2"></span>
+      </div>
+      <div class="tour-actions">
+        <button type="button" id="btn-tour-skip" class="btn btn-ghost btn-compact" data-i18n="tourSkip">Saltar</button>
+        <div class="tour-nav-btns">
+          <button type="button" id="btn-tour-back" class="btn btn-secondary btn-compact" data-i18n="tourBack">Atrás</button>
+          <button type="button" id="btn-tour-next" class="btn btn-accent btn-compact" data-i18n="tourNext">Siguiente</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="vendor/three.min.js"></script>

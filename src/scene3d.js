@@ -1,20 +1,27 @@
 /**
  * Escena multicapa 3D en Three.js para Vector Atlas 3D (HNSW).
- * Dibuja los planos translúcidos de cada capa (Capa 0..3), nodos coloreados por
- * dominio, aristas de grafo, ejes verticales entre capas y la trayectoria animada
- * paso a paso de búsqueda HNSW (entrada → saltos expreso → descenso → haz en Capa 0).
+ * Dibuja los planos translúcidos de cada capa (Capa 0..3), nodos proyectados vía PCA
+ * desde R^D a 3D coloreados por dominio, aristas de grafo, ejes verticales entre capas
+ * y la trayectoria animada paso a paso de búsqueda HNSW.
  */
 
 import { DOMAINS } from './datasets.js';
+import { I18N } from './i18n.js';
 
 const LAYER_GAP = 10.5;
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+}
+
 function makeLayerLabel(text, dark) {
   const c = document.createElement('canvas');
-  c.width = 420;
+  c.width = 440;
   c.height = 72;
   const ctx = c.getContext('2d');
-  ctx.font = '600 28px "IBM Plex Mono", monospace';
+  ctx.font = '600 26px "IBM Plex Mono", monospace';
   ctx.fillStyle = dark ? '#ece7dc' : '#171511';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -22,8 +29,13 @@ function makeLayerLabel(text, dark) {
   const tex = new window.THREE.CanvasTexture(c);
   const mat = new window.THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sp = new window.THREE.Sprite(mat);
-  sp.scale.set(10.5, 1.8, 1);
+  sp.scale.set(11, 1.8, 1);
   return sp;
+}
+
+function nodeY(node, layer) {
+  const py = Number.isFinite(node?.meta?.py) ? node.meta.py : 0.4;
+  return layer * LAYER_GAP + (layer === 0 ? py : py * 0.55);
 }
 
 export class HNSWScene3D {
@@ -63,6 +75,9 @@ export class HNSWScene3D {
       this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.canvas = this.renderer.domElement;
+      this.canvas.style.width = '100%';
+      this.canvas.style.height = '100%';
+      this.canvas.style.display = 'block';
       this.container.innerHTML = '';
       this.container.appendChild(this.canvas);
 
@@ -90,6 +105,7 @@ export class HNSWScene3D {
       this.canvas = document.createElement('canvas');
       this.canvas.style.width = '100%';
       this.canvas.style.height = '100%';
+      this.canvas.style.display = 'block';
       this.container.innerHTML = '';
       this.container.appendChild(this.canvas);
     }
@@ -99,8 +115,8 @@ export class HNSWScene3D {
   }
 
   resize() {
-    const w = Math.max(320, this.container.clientWidth || 780);
-    const h = Math.max(360, this.container.clientHeight || 500);
+    const w = Math.max(200, this.container.clientWidth || 780);
+    const h = Math.max(240, this.container.clientHeight || 460);
     if (this.isWebGL) {
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -109,6 +125,7 @@ export class HNSWScene3D {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
+      this._draw2DFallback();
     }
   }
 
@@ -122,7 +139,10 @@ export class HNSWScene3D {
 
   applyTheme(dark) {
     this.dark = Boolean(dark);
-    if (!this.isWebGL) return;
+    if (!this.isWebGL) {
+      this._draw2DFallback();
+      return;
+    }
     const hex = this.dark ? 0x141311 : 0xf2ede2;
     this.scene.background = new window.THREE.Color(hex);
     if (this.index) {
@@ -176,7 +196,10 @@ export class HNSWScene3D {
       'wheel',
       (ev) => {
         ev.preventDefault();
-        this.desiredSpherical.radius = Math.max(20, Math.min(115, this.desiredSpherical.radius * (ev.deltaY > 0 ? 1.09 : 0.92)));
+        this.desiredSpherical.radius = Math.max(
+          20,
+          Math.min(115, this.desiredSpherical.radius * (ev.deltaY > 0 ? 1.09 : 0.92))
+        );
       },
       { passive: false }
     );
@@ -198,11 +221,15 @@ export class HNSWScene3D {
   setShowEdges(show) {
     this.showEdges = show;
     if (this._edgeGroup) this._edgeGroup.visible = show;
+    if (!this.isWebGL) this._draw2DFallback();
   }
 
   setIndex(index) {
     this.index = index;
-    if (!this.isWebGL) return;
+    if (!this.isWebGL) {
+      this._draw2DFallback();
+      return;
+    }
     const THREE = window.THREE;
     this._clearGroup(this.graphGroup);
     this._clearGroup(this.traceGroup);
@@ -237,14 +264,10 @@ export class HNSWScene3D {
       frame.position.y = y - 0.08;
       this.graphGroup.add(frame);
 
-      const labelText =
-        l === 0
-          ? this.lang === 'en' ? 'LAYER 0 · Streets (all)' : 'CAPA 0 · Calles (todos)'
-          : l === 1
-            ? this.lang === 'en' ? 'LAYER 1 · Avenues' : 'CAPA 1 · Avenidas'
-            : this.lang === 'en' ? `LAYER ${l} · Highway` : `CAPA ${l} · Autopista`;
+      const L = I18N[this.lang] || I18N.es;
+      const labelText = l === 0 ? L.layer0 : l === 1 ? L.layer1 : L.layerN.replace('{l}', String(l));
       const lbl = makeLayerLabel(labelText, this.dark);
-      lbl.position.set(-planeSize / 2 + 5.5, y + 0.9, -planeSize / 2 + 1.2);
+      lbl.position.set(-planeSize / 2 + 5.7, y + 0.9, -planeSize / 2 + 1.2);
       this.graphGroup.add(lbl);
     }
 
@@ -252,14 +275,14 @@ export class HNSWScene3D {
     const edgeGroup = new THREE.Group();
     edgeGroup.visible = this.showEdges;
     for (let l = 0; l <= maxL; l++) {
-      const y = l * LAYER_GAP;
       const pts = [];
       for (const n of index.nodes) {
         if (n.level < l) continue;
+        const ny = nodeY(n, l);
         for (const nbId of n.neighbors[l]) {
           if (nbId <= n.id) continue;
           const nb = index.nodes[nbId];
-          pts.push(n.meta.px, y, n.meta.pz, nb.meta.px, y, nb.meta.pz);
+          pts.push(n.meta.px, ny, n.meta.pz, nb.meta.px, nodeY(nb, l), nb.meta.pz);
         }
       }
       if (pts.length) {
@@ -268,7 +291,7 @@ export class HNSWScene3D {
         const mat = new THREE.LineBasicMaterial({
           color: l === 0 ? (this.dark ? 0x575249 : 0xc0b7a6) : this.dark ? 0x5c98dc : 0x1b4d89,
           transparent: true,
-          opacity: l === 0 ? 0.25 : 0.55,
+          opacity: l === 0 ? 0.24 : 0.56,
         });
         edgeGroup.add(new THREE.LineSegments(geo, mat));
       }
@@ -278,7 +301,7 @@ export class HNSWScene3D {
     const shaftPts = [];
     for (const n of index.nodes) {
       if (n.level > 0) {
-        shaftPts.push(n.meta.px, 0, n.meta.pz, n.meta.px, n.level * LAYER_GAP, n.meta.pz);
+        shaftPts.push(n.meta.px, nodeY(n, 0), n.meta.pz, n.meta.px, nodeY(n, n.level), n.meta.pz);
       }
     }
     if (shaftPts.length) {
@@ -294,8 +317,9 @@ export class HNSWScene3D {
     this._edgeGroup = edgeGroup;
     this.graphGroup.add(edgeGroup);
 
-    // 3. Esferas de nodos por capa
-    const sphereGeo = new THREE.SphereGeometry(0.42, 12, 10);
+    // 3. Esferas de nodos por capa (tamaño ligeramente adaptado a N)
+    const radiusScale = index.nodes.length > 320 ? 0.34 : 0.42;
+    const sphereGeo = new THREE.SphereGeometry(radiusScale, 11, 9);
     const matCache = new Map();
     const matFor = (domId) => {
       if (!matCache.has(domId)) {
@@ -310,7 +334,7 @@ export class HNSWScene3D {
       const mat = matFor(n.meta.domain ?? 0);
       for (let l = 0; l <= n.level; l++) {
         const mesh = new THREE.Mesh(sphereGeo, mat);
-        mesh.position.set(n.meta.px, l * LAYER_GAP, n.meta.pz);
+        mesh.position.set(n.meta.px, nodeY(n, l), n.meta.pz);
         if (l > 0) mesh.scale.setScalar(1.22);
         mesh.userData = { nodeId: n.id, layer: l };
         this.graphGroup.add(mesh);
@@ -323,7 +347,11 @@ export class HNSWScene3D {
   renderSearchStep(searchResult, stepIdx) {
     this._currentSearch = searchResult;
     this._stepIdx = stepIdx;
-    if (!this.isWebGL || !this.index || !searchResult) return;
+    if (!this.isWebGL) {
+      this._draw2DFallback();
+      return;
+    }
+    if (!this.index || !searchResult) return;
 
     const THREE = window.THREE;
     this._clearGroup(this.traceGroup);
@@ -339,24 +367,26 @@ export class HNSWScene3D {
       const ev = trace[i];
       if (ev.type === 'enter') {
         const n = this.index.nodes[ev.nodeId];
-        headPos = new THREE.Vector3(n.meta.px, ev.layer * LAYER_GAP, n.meta.pz);
+        headPos = new THREE.Vector3(n.meta.px, nodeY(n, ev.layer), n.meta.pz);
       } else if (ev.type === 'hop') {
         const a = this.index.nodes[ev.from];
         const b = this.index.nodes[ev.to];
-        const y = ev.layer * LAYER_GAP + 0.18;
-        hopPts.push(a.meta.px, y, a.meta.pz, b.meta.px, y, b.meta.pz);
-        headPos = new THREE.Vector3(b.meta.px, y, b.meta.pz);
+        const ya = nodeY(a, ev.layer) + 0.16;
+        const yb = nodeY(b, ev.layer) + 0.16;
+        hopPts.push(a.meta.px, ya, a.meta.pz, b.meta.px, yb, b.meta.pz);
+        headPos = new THREE.Vector3(b.meta.px, yb, b.meta.pz);
       } else if (ev.type === 'drop') {
         const n = this.index.nodes[ev.nodeId];
-        dropPts.push(n.meta.px, ev.fromLayer * LAYER_GAP, n.meta.pz, n.meta.px, ev.toLayer * LAYER_GAP, n.meta.pz);
-        headPos = new THREE.Vector3(n.meta.px, ev.toLayer * LAYER_GAP, n.meta.pz);
+        dropPts.push(n.meta.px, nodeY(n, ev.fromLayer), n.meta.pz, n.meta.px, nodeY(n, ev.toLayer), n.meta.pz);
+        headPos = new THREE.Vector3(n.meta.px, nodeY(n, ev.toLayer), n.meta.pz);
       } else if (ev.type === 'visit') {
         const a = this.index.nodes[ev.from];
         const b = this.index.nodes[ev.to];
-        const y = 0.22;
-        if (ev.accepted) hopPts.push(a.meta.px, y, a.meta.pz, b.meta.px, y, b.meta.pz);
-        else visitPts.push(a.meta.px, y, a.meta.pz, b.meta.px, y, b.meta.pz);
-        headPos = new THREE.Vector3(b.meta.px, y, b.meta.pz);
+        const ya = nodeY(a, 0) + 0.18;
+        const yb = nodeY(b, 0) + 0.18;
+        if (ev.accepted) hopPts.push(a.meta.px, ya, a.meta.pz, b.meta.px, yb, b.meta.pz);
+        else visitPts.push(a.meta.px, ya, a.meta.pz, b.meta.px, yb, b.meta.pz);
+        headPos = new THREE.Vector3(b.meta.px, yb, b.meta.pz);
       }
     }
 
@@ -372,7 +402,6 @@ export class HNSWScene3D {
     addSegs(hopPts, 0xe06d49, 0.96);
     addSegs(dropPts, 0x49b3a9, 0.98);
 
-    // Resaltar el cabezal de búsqueda actual
     if (headPos) {
       const ringGeo = new THREE.SphereGeometry(0.75, 14, 12);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0xe06d49, wireframe: true });
@@ -382,21 +411,52 @@ export class HNSWScene3D {
       this._beacon = beacon;
     }
 
-    // Al llegar al final de la traza, resaltar los Top-K ganadores en Capa 0
     if (upto >= trace.length - 1) {
       const winGeo = new THREE.SphereGeometry(0.72, 14, 12);
       const winMat = new THREE.MeshBasicMaterial({ color: 0x1b4d89, transparent: true, opacity: 0.72 });
       for (const r of searchResult.results) {
         const n = r.node;
         const m = new THREE.Mesh(winGeo, winMat);
-        m.position.set(n.meta.px, 0, n.meta.pz);
+        m.position.set(n.meta.px, nodeY(n, 0), n.meta.pz);
         this.traceGroup.add(m);
+      }
+    }
+  }
+
+  /** Respaldo ligero en Canvas 2D isométrico si WebGL no estuviera disponible. */
+  _draw2DFallback() {
+    if (this.isWebGL || !this.canvas) return;
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+    const W = this.canvas.width;
+    const H = this.canvas.height;
+    ctx.fillStyle = this.dark ? '#141311' : '#f2ede2';
+    ctx.fillRect(0, 0, W, H);
+    if (!this.index) return;
+
+    const maxL = Math.max(0, this.index.maxLevel);
+    const scale = Math.min(W, H) * 0.02;
+    const cx = W * 0.5;
+    const baseY = H * 0.78;
+    const gap = (H * 0.55) / Math.max(1, maxL + 0.4);
+    const proj = (px, pz, l) => [cx + (px - pz * 0.45) * scale, baseY - l * gap + (px * 0.22 + pz * 0.52) * scale * 0.5];
+
+    for (let l = 0; l <= maxL; l++) {
+      for (const n of this.index.nodes) {
+        if (n.level < l) continue;
+        const [x, y] = proj(n.meta.px, n.meta.pz, l);
+        const dom = DOMAINS[(n.meta.domain ?? 0) % DOMAINS.length];
+        ctx.fillStyle = this.dark ? dom.darkColor : dom.color;
+        ctx.beginPath();
+        ctx.arc(x, y, l > 0 ? 4.5 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
 
   /** Pulso visual temporal sobre todos los nodos de Capa 0 para ilustrar Fuerza Bruta (N/N). */
   triggerBruteSweep(durationMs = 1500) {
+    if (prefersReducedMotion()) return;
     if (!this.isWebGL || !this.index || !this.sweepGroup) return;
     const THREE = window.THREE;
     this._clearGroup(this.sweepGroup);
@@ -409,7 +469,7 @@ export class HNSWScene3D {
     });
     for (const n of this.index.nodes) {
       const m = new THREE.Mesh(haloGeo, haloMat);
-      m.position.set(n.meta.px, 0, n.meta.pz);
+      m.position.set(n.meta.px, nodeY(n, 0), n.meta.pz);
       this.sweepGroup.add(m);
     }
     this._sweepUntil = performance.now() + durationMs;
@@ -417,8 +477,9 @@ export class HNSWScene3D {
 
   _startLoop() {
     const tick = () => {
-      if (this.autoOrbit) this.desiredSpherical.theta += 0.003;
-      const k = 0.1;
+      const reduced = prefersReducedMotion();
+      if (this.autoOrbit && !reduced) this.desiredSpherical.theta += 0.003;
+      const k = reduced ? 1 : 0.1;
       this.target.y += (this.desiredTarget.y - this.target.y) * k;
       this.spherical.radius += (this.desiredSpherical.radius - this.spherical.radius) * k;
       this.spherical.theta += (this.desiredSpherical.theta - this.spherical.theta) * k;
@@ -438,7 +499,7 @@ export class HNSWScene3D {
           this.target.z + radius * sp * Math.cos(theta)
         );
         this.camera.lookAt(this.target.x, this.target.y, this.target.z);
-        if (this._beacon) this._beacon.rotation.y += 0.04;
+        if (this._beacon && !reduced) this._beacon.rotation.y += 0.04;
         this.renderer.render(this.scene, this.camera);
       }
       requestAnimationFrame(tick);

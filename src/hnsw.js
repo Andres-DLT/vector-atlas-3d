@@ -257,17 +257,17 @@ export class HNSWIndex {
   /**
    * Consulta aproximada HNSW con traza completa paso a paso de saltos entre capas.
    */
-  search(queryVector, k = 8, efSearch = 32) {
+  search(queryVector, k = 8, efSearch = 32, recordTrace = true) {
     if (this.entryPoint === -1 || !this.nodes.length) {
       return { results: [], trace: [], distComputations: 0 };
     }
     const q = queryVector instanceof Float64Array ? queryVector : Float64Array.from(queryVector);
-    const trace = [];
+    const trace = recordTrace ? [] : null;
     let currObj = this.entryPoint;
     let currDist = this.distFn(q, this.nodes[currObj].vector);
     let distComputations = 1;
 
-    trace.push({ type: 'enter', layer: this.maxLevel, nodeId: currObj, dist: currDist });
+    if (trace) trace.push({ type: 'enter', layer: this.maxLevel, nodeId: currObj, dist: currDist });
 
     // Descenso codicioso desde maxLevel hasta capa 1
     for (let l = this.maxLevel; l >= 1; l--) {
@@ -279,14 +279,14 @@ export class HNSWIndex {
           const d = this.distFn(q, this.nodes[nbId].vector);
           distComputations++;
           if (d < currDist) {
-            trace.push({ type: 'hop', layer: l, from: currObj, to: nbId, dist: d });
+            if (trace) trace.push({ type: 'hop', layer: l, from: currObj, to: nbId, dist: d });
             currDist = d;
             currObj = nbId;
             improved = true;
           }
         }
       }
-      trace.push({ type: 'drop', fromLayer: l, toLayer: l - 1, nodeId: currObj, dist: currDist });
+      if (trace) trace.push({ type: 'drop', fromLayer: l, toLayer: l - 1, nodeId: currObj, dist: currDist });
     }
 
     // Expansión de haz efSearch en capa 0
@@ -296,7 +296,7 @@ export class HNSWIndex {
 
     return {
       results: results.slice(0, k).map((r) => ({ ...r, node: this.nodes[r.id] })),
-      trace,
+      trace: trace || [],
       distComputations,
     };
   }
