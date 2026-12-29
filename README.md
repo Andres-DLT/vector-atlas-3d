@@ -1,11 +1,17 @@
 # Vector Atlas 3D
 
+[Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de vector-atlas-3d](https://andres-dlt.github.io/?lang=es&q=vector-atlas-3d)
+
 **¿Cuántas distancias hay que calcular para encontrar los ocho vecinos más cercanos?**
 Este explorador deja seguir cada salto de un índice HNSW (*Hierarchical Navigable Small World*) y comprobar qué vecinos recupera frente a una búsqueda exhaustiva. Lo construí para que quienes diseñan sistemas de búsqueda o RAG puedan medir el coste de una aproximación y ver dónde se pierde precisión.
 
 [**Explorar el atlas**](https://andres-dlt.github.io/vector-atlas-3d/) · [Motor HNSW](src/hnsw.js) · [Experimento reproducible](#experimento-reproducible)
 
 **[Comparativa de 3.000 consultas](experiments/README.md)** · En la espiral, ampliar la búsqueda recupera vecinos que faltaban. En el atlas semántico, solo aumenta el coste. Incluye el código y las seis configuraciones.
+
+## Guía del código
+
+El índice está en [`src/hnsw.js`](src/hnsw.js) y los datos en [`src/datasets.js`](src/datasets.js). Para comparar la búsqueda aproximada con la exhaustiva ejecuta `node experiments/recall.mjs` desde la raíz. Revisa en [`experiments/recall.mjs`](experiments/recall.mjs) cómo se cuentan las distancias.
 
 ## Sigue una consulta
 
