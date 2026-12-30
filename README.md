@@ -2,6 +2,8 @@
 
 [Panel del portafolio](https://andres-dlt.github.io/?lang=es) · [Ver ficha de vector-atlas-3d](https://andres-dlt.github.io/?lang=es&q=vector-atlas-3d)
 
+[Código](#guía-del-código) · [Inicio local](#ejecutar-y-validar) · [Experimento reproducible](#experimento-reproducible) · [Qué representa la escena](#qué-representa-la-escena)
+
 **¿Cuántas distancias hay que calcular para encontrar los ocho vecinos más cercanos?**
 Este explorador deja seguir cada salto de un índice HNSW (*Hierarchical Navigable Small World*) y comprobar qué vecinos recupera frente a una búsqueda exhaustiva. Lo construí para que quienes diseñan sistemas de búsqueda o RAG puedan medir el coste de una aproximación y ver dónde se pierde precisión.
 
@@ -12,6 +14,10 @@ Este explorador deja seguir cada salto de un índice HNSW (*Hierarchical Navigab
 ## Guía del código
 
 El índice está en [`src/hnsw.js`](src/hnsw.js) y los datos en [`src/datasets.js`](src/datasets.js). Para comparar la búsqueda aproximada con la exhaustiva ejecuta `node experiments/recall.mjs` desde la raíz. Revisa en [`experiments/recall.mjs`](experiments/recall.mjs) cómo se cuentan las distancias.
+
+### Comprobación práctica
+
+Para comparar dos búsquedas, conserva los mismos vectores, consulta y número de vecinos. Cambia solo `efSearch` y registra la recuperación junto con las evaluaciones de distancia. Para medir tiempo real, usa también el mismo equipo y entorno de ejecución.
 
 ## Sigue una consulta
 
