@@ -1,6 +1,6 @@
 # Vector Atlas 3D
 
-**[Seguir una búsqueda en 3D](https://andres-dlt.github.io/vector-atlas-3d/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=vector-atlas-3d)
+**[Seguir una búsqueda en 3D](https://andres-dlt.github.io/vector-atlas-3d/)** · [Ficha en el portafolio](https://andres-dlt.github.io/?lang=es&q=vector-atlas-3d) · [English guide](README.en.md)
 
 Aumenta `efSearch` y repite la misma consulta. El índice HNSW recorre un grafo de vecinos y conserva más candidatos al ampliar la búsqueda. La comparación con el recorrido exhaustivo permite ver cuándo calcular más distancias deja de mejorar el resultado.
 
@@ -25,7 +25,7 @@ Para comparar dos búsquedas, conserva los mismos vectores, consulta y número d
 
 1. Abre **Atlas Semántico IA** con los valores iniciales. Busca `atención transformer logit lens` con **Buscar en HNSW**.
 2. Pulsa **Animar saltos**. Observa cómo los enlaces de las capas superiores acercan la búsqueda al objetivo y cómo la capa base amplía el conjunto de candidatos.
-3. Con coseno, `M = 8`, `efConstruction = 48` y `efSearch = 28`, el motor recupera **8 de 8 vecinos** con **132 evaluaciones de distancia** frente a 160 por fuerza bruta. Cambia `efSearch` y vuelve a medir sobre la misma consulta.
+3. Con coseno, `M = 8`, `efConstruction = 48` y `efSearch = 28`, el motor recupera **8 de 8 vecinos** con **87 evaluaciones de distancia** frente a 160 por fuerza bruta. Cambia `efSearch` y vuelve a medir sobre la misma consulta.
 
 ```mermaid
 flowchart TB
@@ -56,11 +56,11 @@ Con `K = 8`, coincidir en siete vecinos con la búsqueda exacta equivale a un **
 
 | efSearch | Recall@8 medio | Distancias por consulta | Fuerza bruta |
 |---:|---:|---:|---:|
-| 12 | 100 % | 63,55 | 160 |
-| 32 | 100 % | 128,75 | 160 |
-| 72 | 100 % | 175,60 | 160 |
+| 12 | 100 % | 51,85 | 160 |
+| 32 | 100 % | 92,40 | 160 |
+| 72 | 100 % | 129,95 | 160 |
 
-**Más exploración puede salir cara.** En este conjunto pequeño, el descenso y la expansión llegan a sumar más cálculos que un recorrido exhaustivo sin mejorar el resultado. El cociente entre conteos de distancias mide trabajo ahorrado. Para estimar latencia en un proyecto como [Fundamenta](https://github.com/Andres-DLT/fundamenta-rag), habría que repetir la medición con sus vectores, consultas y hardware.
+**El coste depende de la consulta.** Al pasar de 12 a 72 candidatos, el coste medio de estas 20 consultas crece unas 2,5 veces sin ganar precisión. El [experimento de 3.000 consultas](experiments/README.md) amplía la comparación a diez semillas y tres conjuntos de datos. El cociente entre conteos de distancias mide trabajo ahorrado. Para estimar latencia en un proyecto como [Fundamenta](https://github.com/Andres-DLT/fundamenta-rag), habría que repetir la medición con sus vectores, consultas y hardware.
 
 <details>
 <summary>Reproducir la consulta y la tabla desde la raíz del repositorio</summary>
