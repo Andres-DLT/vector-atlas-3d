@@ -274,6 +274,7 @@ class VectorAtlasApp {
     document.querySelectorAll('.lesson-tab').forEach((tab) => {
       const ti = Number(tab.dataset.lesson);
       tab.classList.toggle('is-active', ti === this.activeLesson);
+      tab.setAttribute('aria-pressed', String(ti === this.activeLesson));
       tab.classList.toggle('is-done', this.lessonsDone.has(ti));
     });
     if (sync) this._syncUrl();

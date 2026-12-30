@@ -57,8 +57,8 @@
         <div class="btn-group">
           <button type="button" id="btn-share" class="btn btn-secondary btn-compact" data-i18n="btnShare" aria-label="Copiar enlace con configuración actual" data-i18n-aria="ariaShare">Copiar enlace</button>
           <button type="button" id="btn-tour" class="btn btn-ghost btn-compact" data-i18n="btnTour" aria-label="Abrir tour de bienvenida" data-i18n-aria="ariaTourBtn">Tour</button>
-          <button type="button" id="btn-lang" class="btn btn-ghost btn-compact mono" aria-label="Cambiar idioma" data-i18n-aria="ariaLang">ES / en</button>
-          <button type="button" id="btn-theme" class="btn btn-ghost btn-compact" data-i18n="themeDark" aria-label="Cambiar tema visual" data-i18n-aria="ariaTheme">Oscuro</button>
+          <button type="button" id="btn-lang" class="btn btn-ghost btn-compact mono" aria-label="ES / en · Cambiar idioma" data-i18n-aria="ariaLang">ES / en</button>
+          <button type="button" id="btn-theme" class="btn btn-ghost btn-compact" data-i18n="themeDark">Oscuro</button>
         </div>
       </div>
     </header>
@@ -90,7 +90,7 @@
     <section id="lesson-strip" class="lesson-card" aria-label="Recorrido interactivo" data-i18n-aria="ariaLessons">
       <div class="lesson-top">
         <span class="lesson-kicker" data-i18n="lessonsHeader">Aprende viendo y tocando (5 experimentos rápidos)</span>
-        <div class="lesson-tabs" role="tablist">
+        <div class="lesson-tabs" role="group">
           <button type="button" class="lesson-tab is-active" data-lesson="0" data-i18n="l1Tab">1. Mapa de ideas</button>
           <button type="button" class="lesson-tab" data-lesson="1" data-i18n="l2Tab">2. Autopista → Calle</button>
           <button type="button" class="lesson-tab" data-lesson="2" data-i18n="l3Tab">3. Carrera vs. Bruta</button>
@@ -148,7 +148,7 @@
 
         <div class="canvas-card">
           <div class="viewport-wrap">
-            <div id="atlas-viewport" class="atlas-viewport" aria-label="Explorador 3D multicapa del grafo HNSW" data-i18n-aria="ariaViewport"></div>
+            <div id="atlas-viewport" role="region" class="atlas-viewport" aria-label="Explorador 3D multicapa del grafo HNSW" data-i18n-aria="ariaViewport"></div>
           </div>
           <div class="visual-legend" aria-label="Leyenda del grafo 3D" data-i18n-aria="ariaLegend">
             <span class="leg-item"><i class="swatch sw-hwy"></i><span data-i18n="legHighway">Piso alto (Autopista)</span></span>
